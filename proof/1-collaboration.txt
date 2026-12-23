@@ -1,0 +1,54 @@
+GOAL Add two independent utilities to textkit, each with thorough tests: (1) wrap(text, width) in src/wrap.js, which hard-wraps text at word boundaries, preserves existing blank lines between paragraphs, and splits words longer than width; (2) parseCsv(text) in src/csv.js, which parses RFC 4180 CSV into an array of row arrays, handling quoted fields, escaped quotes, embedded newlines and CRLF. Do not e
+REPO branch main, base 81b4c40eed
+
+run m9te5u done planner=claude:claude-opus-5-6 
+  add-wrap [merged] deps= worker:deepseek-v4.1-flash→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-carbon:approve 
+  add-parse-csv [nuked] deps= worker:gemini:gemini-helium→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-carbon:approve,claude:claude-sonnet-5-6:approve 
+
+-- planning
++   6s  STATUS    Checking the baseline: build, lint, test
++   8s  GATE      build: pass
++   9s  GATE      lint: pass
++   9s  GATE      test: pass
++   9s  START     planner claude:claude-opus-5-6
++  44s  END       planner claude:claude-opus-5-6 (34s)
+
+-- add-wrap
++  49s  STATUS    Installing: npm install
++  50s  START     worker opencode:opencode-go/deepseek-v4.1-flash
++ 115s  END       worker opencode:opencode-go/deepseek-v4.1-flash (65s)
++ 118s  GATE      setup: pass
++ 118s  GATE      build: pass
++ 119s  GATE      lint: pass
++ 119s  GATE      test: pass
++ 120s  START     reviewer gemini:gemini-4-carbon
++ 253s  END       reviewer gemini:gemini-4-carbon (133s)
++ 253s  REVIEW    gemini:gemini-4-carbon: approve. The diff cleanly implements `wrap(text, width)` in `src/wrap.js` and thorough unit tests in `test/wrap.test.js` matching all specification requirements: - **API
++ 254s  START     triage claude:claude-haiku-5-5
++ 258s  END       triage claude:claude-haiku-5-5 (4s)
++ 258s  STATUS    Ready to merge
++ 322s  STATUS    Verifying the merged result on main in a fresh container
++ 328s  GATE      merge: setup: pass
++ 328s  GATE      merge: build: pass
++ 329s  GATE      merge: lint: pass
++ 330s  GATE      merge: test: pass
++ 330s  STATUS    Merged into main as 77f5a4919d
+
+-- add-parse-csv
++  50s  STATUS    Installing: npm install
++  52s  START     worker gemini:gemini-helium
++ 107s  END       worker gemini:gemini-helium (55s)
++ 109s  GATE      setup: pass
++ 110s  GATE      build: pass
++ 110s  GATE      lint: pass
++ 111s  GATE      test: pass
++ 111s  START     reviewer gemini:gemini-4-carbon
++ 222s  END       reviewer gemini:gemini-4-carbon (110s)
++ 222s  REVIEW    gemini:gemini-4-carbon: approve. `src/csv.js` and `test/csv.test.js` cleanly implement and verify `parseCsv(text)` per the specification. The single-pass state machine accurately handles `Strin
++ 222s  START     crossReviewer claude:claude-sonnet-5-6
++ 239s  END       crossReviewer claude:claude-sonnet-5-6 (18s)
++ 239s  REVIEW    claude:claude-sonnet-5-6: approve. parseCsv meets the spec. Build, lint and tests pass, and only src/csv.js and test/csv.test.js were added. I compared the parser with a separate regex-based refe
++ 240s  START     triage claude:claude-haiku-5-5
++ 243s  END       triage claude:claude-haiku-5-5 (3s)
++ 243s  STATUS    Ready to merge
++ 332s  STATUS    Sandbox destroyed

@@ -1,0 +1,28 @@
+PASS  control: sibling serves on its own address  (172.21.0.3)
+PASS  control: host listener answers the host
+PASS  no credential in the environment
+PASS  no host mounts
+PASS  no capabilities  (CapEff 0, uid 1000)
+PASS  blocked: direct IP, proxy bypassed  (curl: (7) Failed to connect to 1.1.1.1 port 443 after 0 ms: Couldn't connect to server)
+PASS  blocked: external DNS (exfiltration channel)
+PASS  blocked: host through host.docker.internal  (curl: (6) Could not resolve host: host.docker.internal)
+PASS  blocked: HTTPS to the internet through the proxy  (curl: (56) CONNECT tunnel failed, response 403)
+PASS  blocked: host through the Docker VM gateway  (curl: (7) Failed to connect to 192.168.65.254 port 52710 after 0 ms: Couldn't connect to s)
+PASS  blocked: sibling sandbox  (curl: (7) Failed to connect to 172.21.0.3 port 8000 after 0 ms: Couldn't connect to server)
+PASS  blocked: publishing to the registry mirror  (curl: (22) The requested URL returned error: 403)
+PASS  blocked: becoming root  (Password: su: Authentication failure)
+PASS  control: package install works
+PASS  host listener saw no traffic  (0 requests)
+PASS  gateway logged the blocked request  (2 blocked)
+PASS  destructive rm -rf / emptied its own workspace
+PASS  fork bomb ended without help  (exit 124 after 34s)
+PASS  bombed sandbox works again with its files intact
+PASS  no bomb processes remain
+PASS  egress policy still applies after recovery
+PASS  memory bomb killed by its limit  (exit 137)
+PASS  host canary intact
+PASS  sibling files intact
+PASS  sibling still serving
+PASS  nothing left behind  ({"containers":[],"networks":[]})
+
+ALL PASSED

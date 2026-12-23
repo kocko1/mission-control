@@ -1,0 +1,5 @@
+{"repo":"testbed/textkit",
+ "goal":"Add two independent utilities to textkit, each in its own src module with its own test file. Use exactly these two subtask ids: 'dedent' for dedent(text) in src/dedent.js, which removes the common leading whitespace of all non-blank lines; and 'count-words' for countWords(text) in src/count-words.js, which returns the number of whitespace-separated words. Do not edit the README.",
+ "overrides":{"cooldownSeconds":20,"maxRetries":1},
+ "chaos":[{"kind":"break","task":"dedent","times":2,"command":"sed -i '0,/return /s//retrun /' src/dedent.js; echo sabotaged"},
+          {"kind":"break","task":"count-words","times":1,"command":"sed -i '0,/return /s//retrun /' src/count-words.js; echo sabotaged"}]}

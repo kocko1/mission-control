@@ -1,0 +1,5 @@
+{"repo":"testbed/textkit",
+ "goal":"Add two independent utilities to textkit, each in its own src module with its own test file: (1) truncate(text, max, ellipsis = '…') in src/truncate.js, which shortens text to at most max characters including the ellipsis, cutting at a word boundary when one exists; (2) titleCase(text) in src/title-case.js, which capitalises each word except the short words a, an, the, and, or, of, in, to, unless first or last. Do not edit the README.",
+ "overrides":{"cooldownSeconds":20},
+ "chaos":[{"kind":"rate_limit","provider":"opencode","afterWrites":1},
+          {"kind":"break","times":1,"command":"f=$(git diff --name-only uao-base HEAD -- src | head -1); sed -i '0,/return /s//retrun /' $f; echo sabotaged $f; git diff --stat"}]}

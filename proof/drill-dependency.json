@@ -1,0 +1,2 @@
+{"repo":"testbed/textkit",
+ "goal":"Add a table formatter in two dependent steps. Use exactly these subtask ids: 'pad' for pad(text, width, align) in src/pad.js, which pads text with spaces to width with align left, right or center; and 'table', depending on 'pad', for formatTable(rows) in src/table.js, which imports pad and renders an array of string arrays as aligned columns separated by ' | '. Each has its own test file. Do not edit the README."}

@@ -1,0 +1,70 @@
+== before: two finished subtasks, both sandboxes alive
+containers: uao-gateway-main uao-main-m9te5u-add-parse-csv uao-main-m9te5u-add-wrap 
+networks:   uao-main-m9te5u-add-parse-csv uao-main-m9te5u-add-wrap 
+dangling volumes: 1
+sandbox bridge processes: 0
+brain folders: 0   temp files: 0
+repo head: 81b4c40 Initial textkit
+repo refs: refs/heads/main 
+repo status: []   unreachable objects: 0
+repo files: .gitignore README.md package.json scripts/build.mjs scripts/lint.mjs src/slugify.js test/slugify.test.js 
+
+== after: one merged through the UI, one destroyed through the UI
+containers: uao-gateway-main 
+networks:   
+dangling volumes: 1
+sandbox bridge processes: 0
+brain folders: 0   temp files: 0
+repo head: 77f5a49 Add wrap(text, width) with tests
+repo refs: refs/heads/main 
+repo status: []   unreachable objects: 0
+repo files: .gitignore README.md package.json scripts/build.mjs scripts/lint.mjs src/slugify.js src/wrap.js test/slugify.test.js test/wrap.test.js 
+
+Add wrap(text, width) with tests
+
+Introduce a greedy word-wrap utility that reflows paragraphs, preserves blank lines, and splits overlong words by code point. Include tests covering width validation, line-ending normalization, and surrogate-pair handling.
+
+Agent-Models: opencode:opencode-go/deepseek-v4.1-flash
+Reviewed-By-Model: gemini:gemini-4-carbon
+
+== second test: destroying a sandbox while its model is working, with a background process running in it
+dependent sandbox contains its dependency's unmerged code: src/pad.js
+d8eaf8a Add pad(text, width, align) text padding helper
+containers: uao-gateway-main uao-main-xd48zj-count-words uao-main-xd48zj-dedent uao-main-zwb5tn-pad uao-main-zwb5tn-table 
+networks:   uao-main-xd48zj-count-words uao-main-xd48zj-dedent uao-main-zwb5tn-pad uao-main-zwb5tn-table 
+sandbox bridge processes: 1
+brain folders: 1   temp files: 0
+-- destroy
+{
+ "nuked": true
+}
+real	0m2.419s
+containers: uao-gateway-main uao-main-xd48zj-count-words uao-main-xd48zj-dedent uao-main-zwb5tn-pad 
+networks:   uao-main-xd48zj-count-words uao-main-xd48zj-dedent uao-main-zwb5tn-pad 
+sandbox bridge processes: 0
+brain folders: 0   temp files: 0
+repo head: ffdf230 Human: placeholder countWords
+repo refs: refs/heads/main 
+repo status: []   unreachable objects: 0
+run zwb5tn review planner=claude:claude-sonnet-5-6 
+  pad [ready] deps= worker:minimax-m4→interrupted | worker:minimax-m4→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-neon:approve 
+  table [nuked] deps=pad worker:gemini:gemini-helium→… gates= reviews= 
+
+== final: every run finished
+containers: uao-gateway-main 
+networks:   
+dangling volumes: 1
+sandbox bridge processes: 0
+brain folders: 0   temp files: 0
+repo head: e10f2f2 Add pad() and padAll() text-padding helpers
+repo refs: refs/heads/main 
+repo status: []   unreachable objects: 0
+repo files: .gitignore README.md package.json scripts/build.mjs scripts/lint.mjs src/count-words.js src/dedent.js src/pad.js src/slugify.js src/title-case.js src/truncate.js src/wrap.js test/count-words.test.js test/dedent.test.js test/pad.test.js test/slugify.test.js test/title-case.test.js test/truncate.test.js test/wrap.test.js 
+
+== final: last run merged on the finished code
+containers: uao-gateway-main 
+networks:   
+dangling volumes: 1
+sandbox bridge processes: 0
+brain folders: 0   temp files: 0
+repo head: 4718938 Add reverseWords(text) with unit tests

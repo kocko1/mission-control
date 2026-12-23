@@ -1,0 +1,16 @@
+{
+  "name": "uao",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server.ts",
+    "images": "docker build -t uao-gateway -f docker/gateway.Dockerfile docker && docker build --target base -t uao-worker -f docker/worker.Dockerfile docker",
+    "check": "tsc --noEmit",
+    "test": "bun test tests"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

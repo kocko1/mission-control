@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "mission-control", "runtimeExecutable": "bun", "runtimeArgs": ["src/server.ts"], "port": 4600 } ] }

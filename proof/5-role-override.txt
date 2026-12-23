@@ -1,0 +1,12 @@
+Roles saved for the test repository through the Models and limits dialog, with no restart or code change:
+"config":{"roles":{"planner":["claude:claude-sonnet-5-6","claude:claude-sonnet-5-6","gemini:gemini-4-carbon"],"worker":["opencode:opencode-go/minimax-m4","gemini:gemini-helium","opencode:opencode-go/glm-5.4","opencode:opencode-go/minimax-m4"],"reviewer":["gemini:gemini-4-neon","gemini:gemini-4-neon","claude:claude-sonnet-5-6"]}},
+
+Run before the change:
+run 7ucqax done planner=claude:claude-opus-5-6 
+  truncate [merged] deps= worker:deepseek-v4.1-flash→rejected | worker:deepseek-v4.1-flash→rate_limit | worker:gemini:gemini-helium→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-carbon:approve,claude:claude-sonnet-5-6:approve 
+  title-case [merged] deps= worker:gemini:gemini-helium→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-carbon:approve,claude:claude-sonnet-5-6:approve 
+
+Next run after it (planner Sonnet, first worker MiniMax M4, reviewer Neon):
+run xd48zj done planner=claude:claude-sonnet-5-6 
+  dedent [merged] deps= worker:minimax-m4→rejected | worker:minimax-m4→rejected | escalation:claude:claude-sonnet-5-6→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-neon:approve 
+  count-words [merged] deps= worker:gemini:gemini-helium→rejected | worker:gemini:gemini-helium→passed | worker:gemini:gemini-helium→interrupted | worker:gemini:gemini-helium→passed gates=setup+,build+,lint+,test+ reviews=gemini:gemini-4-neon:approve,claude:claude-sonnet-5-6:approve 
