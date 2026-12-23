@@ -68,3 +68,7 @@ bun tests/evidence.ts <run id>  # timeline of any run
 ## Layout
 
 `src/engine.ts` pipeline and scheduling · `src/brains.ts` provider CLIs · `src/sandbox.ts` containers and gateway · `src/git.ts` patches and merging · `src/mcp.ts` tool server · `src/server.ts` HTTP and sign-in · `docker/` images · `ui/` interface
+
+## License
+
+[MIT](LICENSE)
