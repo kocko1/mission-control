@@ -195,8 +195,8 @@ async function select(id) {
 }
 async function openTask(id) { S.task = id; S.detail = null; const t = task(); S.tab = ['ready', 'merged'].includes(t?.status) ? 'diff' : 'stream'; view('task'); drawRun(); drawTask(); location.hash = `${S.sel}/${id}`; await loadTask(); }
 async function loadTask() { const id = S.task; if (!id) return; const d = await api('GET', `tasks/${id}`); if (S.task === id) { S.detail = d; drawTask(); } }
-const dirty = new Set(); let raf = 0;
-const redraw = (...w) => { w.forEach(x => dirty.add(x)); raf ||= requestAnimationFrame(() => { raf = 0; const d = [...dirty]; dirty.clear(); for (const f of d) f(); }); };
+const dirty = new Set(); let timer = 0;   // not requestAnimationFrame: it never fires in a covered or background window
+const redraw = (...w) => { w.forEach(x => dirty.add(x)); timer ||= setTimeout(() => { timer = 0; const d = [...dirty]; dirty.clear(); for (const f of d) f(); }, 16); };
 async function load() { Object.assign(S, await api('GET', 'state')); redraw(drawTop, drawRuns, drawRun, drawTask); }
 function connect() {
   const es = new EventSource('/api/stream');
