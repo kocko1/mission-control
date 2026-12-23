@@ -26,7 +26,7 @@ Brains and hands are separate. A **brain** is a vendor CLI on the host using you
 | Threat | What stops it |
 |---|---|
 | Destructive command | No host mounts, non-root user, no capabilities, process, memory and CPU limits |
-| Stolen credentials | None exist in the container. This program never reads your provider logins |
+| Stolen credentials | None exist in the container. CLI logins are never read, and API keys you add stay in the credential store |
 | Data leaving | One internal network per sandbox. No DNS, host, LAN or sibling access. Package mirrors are GET-only, and every request is logged |
 | Malicious package | Runs only in that subtask's container |
 | Agent-written Git hooks | Host Git runs with hooks disabled. Failed work never enters your repository's object store |
@@ -53,6 +53,15 @@ Checks are detected from `package.json`, Python and Cargo files, and can be over
 docker build --target rust -t uao-worker-rust -f docker/worker.Dockerfile docker
 ```
 
+### API keys and custom addresses
+
+The signed-in CLIs need no key. To use another account or provider, open **API keys** and add Claude, Gemini, OpenAI, OpenRouter, or any address that speaks the OpenAI or Claude format, including local servers such as Ollama. The key is checked first, then its models appear in every role.
+
+- Keys are stored in the operating system's credential store. They are never shown again, logged, or put in a sandbox.
+- A key is only sent to the address it was entered for. Redirects are refused, and plain http is allowed only for this PC or your private network.
+- Use is billed by the provider, and Mission Control has no spending limit of its own. It shows tokens, not cost, for these providers. Set a limit with the provider.
+- A local model needs a context window of about 24k tokens or more (for Ollama, set `OLLAMA_CONTEXT_LENGTH`). Slow ones can go quiet for minutes, so raise **Seconds before a stall** or their work is handed to the next model.
+
 Environment: `UAO_PORT` (4600), `UAO_HOME` (`~/.uao`), `UAO_BIND=local` to stay off Tailscale.
 
 ## Verify
@@ -67,7 +76,7 @@ bun tests/evidence.ts <run id>  # timeline of any run
 
 ## Layout
 
-`src/engine.ts` pipeline and scheduling · `src/brains.ts` provider CLIs · `src/sandbox.ts` containers and gateway · `src/git.ts` patches and merging · `src/mcp.ts` tool server · `src/server.ts` HTTP and sign-in · `docker/` images · `ui/` interface
+`src/engine.ts` pipeline and scheduling · `src/brains.ts` provider CLIs · `src/api-brain.ts` agent loop for API keys · `src/connections.ts` key storage · `src/sandbox.ts` containers and gateway · `src/git.ts` patches and merging · `src/mcp.ts` tool server · `src/server.ts` HTTP and sign-in · `docker/` images · `ui/` interface
 
 ## License
 

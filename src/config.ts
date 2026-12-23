@@ -53,16 +53,17 @@ export type Overrides = Partial<Omit<Config, 'roles'>> & { roles?: Partial<Recor
 
 export const PROVIDERS = ['claude', 'opencode', 'gemini'] as const;
 export type Provider = (typeof PROVIDERS)[number];
-export interface Candidate { id: string; provider: Provider; model: string; effort?: string; family: string }
+/** `provider` is a signed-in CLI from PROVIDERS, or the id of an API connection. */
+export interface Candidate { id: string; provider: string; model: string; effort?: string; family: string }
 
 export function parseCandidate(id: string): Candidate {
-  const m = /^(claude|opencode|gemini):([\w./-]+?)(?:@(\w+))?$/.exec(id.trim());
-  if (!m) throw new Error(`"${id}" is not provider:model (providers: ${PROVIDERS.join(', ')})`);
+  const m = /^([a-z][a-z0-9-]*):([\w./:-]+?)(?:@(\w+))?$/.exec(id.trim());
+  if (!m) throw new Error(`"${id}" is not provider:model`);
   const model = m[2]!;
   // The family decides review independence: OpenCode can serve Gemini or Claude models too.
   const name = model.split('/').pop()!;
-  const family = /gemini/.test(name) ? 'gemini' : /claude/.test(name) ? 'claude' : name.split('-')[0]!;
-  return { id: id.trim(), provider: m[1] as Provider, model, effort: m[3], family };
+  const family = /gemini/.test(name) ? 'gemini' : /claude/.test(name) ? 'claude' : /^[a-z]+/i.exec(name)?.[0].toLowerCase() ?? name;
+  return { id: id.trim(), provider: m[1]!, model, effort: m[3], family };
 }
 
 const INT: [keyof Config, number, number][] = [['maxParallel', 1, 12], ['maxRetries', 0, 10], ['escalationRetries', 0, 10], ['stallSeconds', 30, 3600],

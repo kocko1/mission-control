@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+process.env.UAO_INSTANCE = 'test';
 process.env.UAO_HOME = mkdtempSync(join(tmpdir(), 'uao-t-'));
 const { validatePlan } = await import('../src/engine.ts');
 const { classify } = await import('../src/brains.ts');
@@ -26,7 +27,7 @@ describe('config', () => {
   test('family is about the model, not the provider', () => expect([parseCandidate('opencode:opencode-go/gemini-4-argon').family, parseCandidate('gemini:gemini-helium').family]).toEqual(['gemini', 'gemini']));
   test('layers override per role', () => { const c = merge({ roles: { reviewer: ['claude:a'] } }, { roles: { worker: ['claude:b'] } }); expect([c.roles.reviewer, c.roles.worker]).toEqual([['claude:a'], ['claude:b']]); });
   test('merging never mutates the defaults', () => expect(merge().roles.reviewer[0]).toBe('gemini:gemini-4-carbon'));
-  test.each([[{ nope: 1 }], [{ maxParallel: 0 }], [{ roles: { worker: [] } }], [{ roles: { worker: ['gpt:x'] } }], [{ image: '--privileged' }], [{ egressAllow: ['http://x'] }]])('rejects %j', v => expect(() => validateOverrides(v)).toThrow());
+  test.each([[{ nope: 1 }], [{ maxParallel: 0 }], [{ roles: { worker: [] } }], [{ roles: { worker: ['no-model'] } }], [{ image: '--privileged' }], [{ egressAllow: ['http://x'] }]])('rejects %j', v => expect(() => validateOverrides(v)).toThrow());
 });
 
 test('error classification', () => {

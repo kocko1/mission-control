@@ -42,6 +42,7 @@ const q = {
 };
 export const kv = {
   get<T>(k: string, fallback: T): T { const r = q.getKv.get(k); return r ? JSON.parse(r.v) : fallback; },
+  entries: <T>(prefix: string) => db.query<{ k: string; v: string }, [string]>('SELECT k, v FROM kv WHERE k GLOB ?').all(prefix + '*').map(r => [r.k, JSON.parse(r.v)] as [string, T]),
   set(k: string, v: unknown) { q.setKv.run(k, JSON.stringify(v)); },
 };
 /** One live object per row. Pipelines hold these across awaits, so a late save can never resurrect stale state. */

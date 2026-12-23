@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { HOME, type Candidate, type Provider } from './config.ts';
+import { HOME, PROVIDERS, type Candidate, type Provider } from './config.ts';
 import { cleanEnv, exec, killTree } from './proc.ts';
 import { lines } from './sandbox.ts';
 import { id, kv } from './db.ts';
+import { thinkApi } from './api-brain.ts';
 import { openSession, type Tool } from './mcp.ts';
 
 /**
@@ -32,7 +33,7 @@ export interface BrainOpts {
 
 export function classify(text: string): ErrorKind {
   if (/\b429\b|\b529\b|rate.?limit|quota|usage limit|limit reached|too many requests|overloaded|resource.?exhausted|insufficient (credit|balance)/i.test(text)) return 'rate_limit';
-  if (/\b40[13]\b|unauthori[sz]ed|not logged in|please (run )?\/?log.?in|authenticat|invalid api key/i.test(text)) return 'auth';
+  if (/\b40[13]\b|unauthori[sz]ed|not logged in|please (run )?\/?log.?in|authenticat|invalid api key|api.?key not valid/i.test(text)) return 'auth';
   if (/model.{0,40}(not found|not available|unknown|unsupported|does not exist)|unknown model|invalid model/i.test(text)) return 'model';
   return 'crash';
 }
@@ -54,9 +55,10 @@ const DENY = '{"decision":"deny","reason":"Only the sandbox tools are allowed he
 const ARG_LIMIT = 20_000;   // Windows caps a command line at 32k characters
 
 export async function think(o: BrainOpts): Promise<Outcome> {
+  if (!(PROVIDERS as readonly string[]).includes(o.candidate.provider)) return thinkApi(o);
   const { candidate: c } = o, t0 = Date.now(), dir = join(HOME, 'brains', id(10));
   const r: Outcome = { ok: false, text: '', ms: 0, input: 0, output: 0, cached: 0, cost: 0 };
-  const exe = binary(c.provider);
+  const exe = binary(c.provider as Provider);
   if (!exe) return { ...r, errorKind: 'crash', error: `${c.provider} CLI is not installed` };
   mkdirSync(join(dir, 'cwd'), { recursive: true });
 

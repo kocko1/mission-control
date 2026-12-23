@@ -7,6 +7,7 @@ import { forgetLeftovers, think, type BrainOpts, type Outcome } from './brains.t
 import { Conflict, inspect, Mirror, repoLock } from './git.ts';
 import { destroy, dockerReady, inventory, Sandbox } from './sandbox.ts';
 import { detect, patchStat, riskFlags } from './detect.ts';
+import { checkProviders } from './connections.ts';
 import { sandboxTools, schema, submit, type OnTool, type Tool } from './mcp.ts';
 import * as P from './prompts.ts';
 
@@ -20,8 +21,8 @@ const cooldown = new Map<string, { until: number; why: string }>();   // provide
 const cname = (x: string) => `uao-${INSTANCE}-${x}`;
 export const globalConfig = () => kv.get<Overrides>('config', {});
 export const projectConfig = (repo: string) => kv.get<Overrides>('project:' + repo.toLowerCase(), {});
-export const setGlobal = (o: unknown) => kv.set('config', validateOverrides(o));
-export const setProject = (repo: string, o: unknown) => kv.set('project:' + repo.toLowerCase(), validateOverrides(o));
+export const setGlobal = (o: unknown) => kv.set('config', checkProviders(validateOverrides(o)));
+export const setProject = (repo: string, o: unknown) => kv.set('project:' + repo.toLowerCase(), checkProviders(validateOverrides(o)));
 export const effective = (repo?: string, run?: Overrides) => merge(globalConfig(), repo ? projectConfig(repo) : null, run);
 export const cooldowns = () => [...cooldown].filter(([, v]) => v.until > Date.now()).map(([key, v]) => ({ key, ...v }));
 export const activity = () => ({ working: live.size, planning: planning.size, parked: parked.size });
@@ -79,7 +80,7 @@ export async function startRun(input: { repo: string; goal: string; branch?: str
   const goal = String(input.goal ?? '').trim(); if (!goal) throw new Error('Write a goal first');
   const info = await inspect(String(input.repo ?? '')), branch = input.branch || info.current;
   if (!info.branches.includes(branch)) throw new Error(`No branch "${branch}" in ${info.repo}`);
-  const overrides = validateOverrides(input.overrides ?? {}), m = new Mirror(info.repo);
+  const overrides = checkProviders(validateOverrides(input.overrides ?? {})), m = new Mirror(info.repo);
   await repoLock(info.repo).run(() => m.sync());
   const run: Run = { id: id(), created: Date.now(), repo: info.repo, branch, base: await m.tip(branch), goal, status: 'planning', overrides, config: effective(info.repo, overrides), setup: null, gates: [], chaos: input.chaos ?? [] };
   runs.save(run);

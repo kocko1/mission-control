@@ -16,13 +16,16 @@ const api = async (method, path, body) => {
   const r = await fetch('/api/' + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
 };
-let toastTimer; const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', bad ? 7000 : 3000); };
+let toastTimer; const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (bad ? ' bad' : ''); t.hidePopover?.(); t.showPopover?.();   /* top layer, so an open dialog cannot cover it */ clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', bad ? 7000 : 3000); };
 const act = async (btn, label, f) => { const old = btn.textContent; btn.disabled = true; btn.textContent = label; try { return await f(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.textContent = old; } };
 
 const S = { runs: [], sel: null, task: null, tab: 'stream', detail: null, view: 'runs', online: true, draft: {} };
 const NAMES = { claude: 'Claude', opencode: 'OpenCode', gemini: 'Gemini' };
 const ROLE = { planner: ['Planner', 'Splits the goal into subtasks'], worker: ['Workers', 'Subtasks rotate through this pool'], escalation: ['Escalation', 'Takes over when a worker is stuck'], reviewer: ['Reviewer', 'Audits every diff'], crossReviewer: ['Second reviewer', 'Used when the reviewer shares the author’s model family'], triage: ['Triage', 'Summaries and commit messages'] };
-const prov = id => id.split(':')[0], short = id => id.split(':').pop().split('/').pop();
+/** Model ids are provider:model, and the model part may itself contain colons and slashes. */
+const provider = id => id.split(':')[0], model = id => id.slice(id.indexOf(':') + 1), short = id => model(id).split('/').pop();
+const prov = id => NAMES[provider(id)] ? provider(id) : 'api';                                // colour class
+const providers = () => ({ ...NAMES, ...Object.fromEntries((S.connections ?? []).map(c => [c.id, c.name])) });
 const STATUS = {
   planning: ['Planning', 'live'], running: ['Running', 'live'], review: ['Needs you', 'attn'], done: ['Done', 'good'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', ''],
   pending: ['Waiting', ''], preparing: ['Preparing sandbox', 'live'], working: ['Working', 'live'], gating: ['Running checks', 'live'], reviewing: ['In review', 'live'], ready: ['Ready to merge', 'attn'], merging: ['Verifying merge', 'live'], merged: ['Merged', 'good'], nuked: ['Destroyed', ''], blocked: ['Blocked', 'bad'],
@@ -35,11 +38,11 @@ const run = () => S.runs.find(r => r.id === S.sel), task = () => run()?.tasks.fi
 // ── top bar ────────────────────────────────────────────────────────────────────────────────
 function drawTop() {
   const by = {}; for (const u of S.usage ?? []) { const b = by[u.provider] ??= { calls: 0, tok: 0, ms: 0, cost: 0, errors: 0 }; b.calls += u.calls; b.tok += u.input + u.output; b.ms += u.ms; b.cost += u.cost; b.errors += u.errors; }
-  fill($('#top'), h('h1', {}, 'Mission Control'), h('div.meters', { title: 'Last 24 hours' }, Object.keys(NAMES).map(p => {
+  fill($('#top'), h('h1', {}, 'Mission Control'), h('div.meters', { title: 'Last 24 hours' }, Object.entries(providers()).map(([p, name]) => {
     const b = by[p], cool = (S.cooldowns ?? []).find(c => c.key === p || c.key.startsWith(p + ':')), ready = !S.models || S.models[p]?.ready;
-    return h('div.meter.num', { class: p, title: (S.usage ?? []).filter(u => u.provider === p).map(u => `${u.model}: ${u.calls} calls, ${count(u.input)} in, ${count(u.output)} out, ${dur(u.ms)}${u.cost ? `, $${u.cost.toFixed(2)} at list price` : ''}`).join('\n') || 'Not used in the last 24 hours' },
-      h('b', {}, NAMES[p]), !ready ? h('span.off', {}, 'not available') : b ? `${b.calls} calls · ${count(b.tok)} tokens · ${dur(b.ms)}` : 'idle', cool && h('span.off', { title: cool.why }, `paused ${dur(Math.max(0, cool.until - Date.now()))}`));
-  })), !S.online && h('span.offline', {}, 'Reconnecting…'), S.docker === false && h('span.offline', {}, 'Docker is off'), h('button.link', { onclick: openSettings }, 'Models and limits'));
+    return h('div.meter.num', { class: prov(p + ':'), title: (S.usage ?? []).filter(u => u.provider === p).map(u => `${u.model}: ${u.calls} calls, ${count(u.input)} in, ${count(u.output)} out, ${dur(u.ms)}${u.cost ? `, $${u.cost.toFixed(2)} at list price` : ''}`).join('\n') || 'Not used in the last 24 hours' },
+      h('b', {}, name), !ready ? h('span.off', {}, 'not available') : b ? `${b.calls} calls · ${count(b.tok)} tokens · ${dur(b.ms)}` : 'idle', cool && h('span.off', { title: cool.why }, `paused ${dur(Math.max(0, cool.until - Date.now()))}`));
+  })), !S.online && h('span.offline', {}, 'Reconnecting…'), S.docker === false && h('span.offline', {}, 'Docker is off'), h('button.link', { onclick: openKeys }, 'API keys'), h('button.link', { onclick: openSettings }, 'Models and limits'));
 }
 
 // ── goals ──────────────────────────────────────────────────────────────────────────────────
@@ -153,7 +156,7 @@ function drawTask() {
 // ── settings ───────────────────────────────────────────────────────────────────────────────
 function chainEditor(roles) {
   const start = structuredClone(roles), cur = structuredClone(roles), el = h('div', { style: 'display:grid;gap:14px;padding-top:8px' });
-  const options = sel => { const all = new Set([sel, ...Object.values(S.models ?? {}).flatMap(m => m.models)]); return Object.keys(NAMES).map(p => h('optgroup', { label: NAMES[p] }, [...all].filter(x => prov(x) === p).map(x => h('option', { value: x, selected: x === sel }, x.slice(p.length + 1).replace('opencode-go/', ''))))); };
+  const options = sel => { const all = new Set([sel, ...Object.values(S.models ?? {}).flatMap(m => m.models)]); return Object.entries(providers()).map(([p, name]) => { const own = [...all].filter(x => provider(x) === p); return own.length > 0 && h('optgroup', { label: name }, own.map(x => h('option', { value: x, selected: x === sel }, model(x).replace('opencode-go/', '') + (NAMES[p] ? '' : ` (${name})`)))); }); };
   const draw = () => fill(el, ...Object.keys(ROLE).map(r => h('div.role', {}, h('div', {}, h('h3', {}, ROLE[r][0]), h('p', {}, ROLE[r][1])), h('div.chain', {}, cur[r].map((c, i) => h('div', {},
     h('select', { class: prov(c), 'aria-label': `${ROLE[r][0]} model ${i + 1}`, onchange: e => { cur[r][i] = e.target.value; draw(); } }, options(c)),
     cur[r].length > 1 && h('button.btn.x', { type: 'button', 'aria-label': 'Remove', onclick: () => { cur[r].splice(i, 1); draw(); } }, '×'))),
@@ -186,6 +189,43 @@ async function openSettings() {
   draw(); d.showModal();
 }
 
+// ── API keys ───────────────────────────────────────────────────────────────────────────────
+const KINDS = {
+  claude: { label: 'Claude', name: 'Claude API', type: 'claude', hint: 'From console.anthropic.com' },
+  gemini: { label: 'Gemini', name: 'Gemini API', type: 'gemini', hint: 'From aistudio.google.com' },
+  openai: { label: 'OpenAI', name: 'OpenAI', type: 'openai', url: 'https://api.openai.com/v1', hint: 'From platform.openai.com' },
+  openrouter: { label: 'OpenRouter', name: 'OpenRouter', type: 'openai', url: 'https://openrouter.ai/api/v1', hint: 'From openrouter.ai' },
+  custom: { label: 'Custom address (OpenAI format)', name: '', type: 'openai', custom: true, hint: 'Leave empty if the server needs none' },
+  customClaude: { label: 'Custom address (Claude format)', name: '', type: 'anthropic', custom: true, hint: 'Leave empty if the server needs none' },
+};
+function openKeys() {
+  const d = $('#settings');
+  const field = (label, input, note) => h('label', {}, label, input, note && h('span', {}, note));
+  const form = (kind, c) => {
+    const k = KINDS[kind], custom = k.custom || c, name = h('input', { value: c?.name ?? k.name, maxlength: 40, required: true, placeholder: 'My server' });
+    const url = h('input', { value: c?.baseUrl ?? k.url ?? '', required: true, placeholder: 'https://example.com/v1 or http://localhost:11434', spellcheck: 'false', autocapitalize: 'off' });
+    const key = h('input', { type: 'password', autocomplete: 'new-password', required: !k.custom && !c, placeholder: c?.hasKey ? 'Saved. Enter a new key to replace it' : '' });
+    const models = h('input', { value: c && !c.listed ? c.models.join(', ') : '', placeholder: 'All models the provider lists', spellcheck: 'false', autocapitalize: 'off' });
+    const save = h('button.btn.go', {}, c ? 'Save' : 'Add');
+    return h('form.key', { onsubmit: e => { e.preventDefault(); act(save, 'Checking…', async () => {
+      const r = await api('POST', 'connections', { id: c?.id, type: k.type, name: name.value, baseUrl: k.custom || k.url || c ? url.value : undefined, key: key.value, models: models.value });
+      key.value = ''; await load(); S.reloadRepo?.(); draw(); toast(`${r.name} works, with ${r.models.length} model${r.models.length === 1 ? '' : 's'}. Choose them under Models and limits.`);
+    }); } }, field('Name', name), (k.custom || (c && c.type !== 'claude' && c.type !== 'gemini')) && field('Address', url), field('API key', key, !c && k.hint), field('Only these models', models),
+      h('div.row', {}, h('button.btn', { type: 'button', onclick: () => draw() }, 'Cancel'), save));
+  };
+  const draw = (kind, edit) => {
+    const list = S.connections ?? [];
+    fill(d, h('div.pane', {}, h('h2', {}, 'API keys'), h('p.dim', {}, 'Your signed-in Claude, OpenCode and Gemini apps work without a key. Add one to use another account or provider. Use is billed by that provider.'),
+      list.map(c => h('div.conn', {}, h('div', {}, h('strong', {}, c.name), h('p.dim', {}, `${new URL(c.baseUrl).host} · ${c.models.length} model${c.models.length === 1 ? '' : 's'} · ${c.hasKey ? 'key saved' : 'no key'}`)),
+        h('button.btn', { onclick: () => draw(null, c) }, 'Edit'), h('button.btn.stop', { onclick: e => act(e.target, 'Removing…', async () => { await api('DELETE', 'connections/' + c.id); await load(); S.reloadRepo?.(); draw(); }) }, 'Remove'))),
+      edit ? form(Object.keys(KINDS).find(k => KINDS[k].type === edit.type), edit) : kind ? form(kind) : null,
+      !edit && field('Add a provider', h('select', { onchange: e => draw(e.target.value) }, h('option', { value: '', selected: !kind }, 'Choose…'), Object.entries(KINDS).map(([v, k]) => h('option', { value: v, selected: v === kind }, k.label)))),
+      h('p.dim', {}, 'Keys are kept in this computer’s credential store. They are never shown again and never enter a sandbox.'),
+      !kind && !edit && h('div.row', {}, h('button.btn', { onclick: () => d.close() }, 'Close'))));
+  };
+  draw(); d.showModal();
+}
+
 // ── state ──────────────────────────────────────────────────────────────────────────────────
 const view = v => { S.view = v; $('#app').dataset.view = v; };
 async function select(id) {
@@ -211,7 +251,7 @@ function connect() {
       if (r.id === S.sel && !S.task && matchMedia('(min-width:821px)').matches) openTask(r.tasks[0].id);   // planning just finished: show the work
       if (e.task.id === S.task) { if (before !== e.task.status) loadTask(); redraw(drawTask); }
     }
-    if (e.type === 'models') { const first = !S.models; S.models = e.models; redraw(drawTop); if (first) S.reloadRepo?.(); }
+    if (e.type === 'models') { const first = !S.models || e.connections.length !== S.connections?.length; S.models = e.models; S.connections = e.connections; redraw(drawTop); if (first) S.reloadRepo?.(); }
     if (e.type === 'usage') { S.usage = e.usage; redraw(drawTop); }
     if (e.type === 'event') { const v = e.event; if (v.task && v.task === S.task && S.detail) { S.detail.events.push(v); if (S.tab === 'stream') appendEvent(v); } if (!v.task && v.run === S.sel) { (S.planEvents ??= []).push(v); redraw(drawPlanLog); } }
   };
@@ -222,6 +262,6 @@ function appendEvent(v) { const b = $('#task .body'); if (!b) return; const stic
 const boot = async () => {
   await load(); connect(); const [r, t] = location.hash.slice(1).split('/');
   if (r && S.runs.some(x => x.id === r)) { await select(r); if (t && run().tasks.some(x => x.id === t)) openTask(t); } else { drawRun(); drawTask(); }
-  setInterval(async () => { const s = await api('GET', 'state').catch(() => null); if (s) { Object.assign(S, { cooldowns: s.cooldowns, models: s.models, docker: s.docker, repos: s.repos }); drawTop(); } }, 20000);
+  setInterval(async () => { const s = await api('GET', 'state').catch(() => null); if (s) { Object.assign(S, { cooldowns: s.cooldowns, models: s.models, connections: s.connections, docker: s.docker, repos: s.repos }); drawTop(); } }, 20000);
 };
 boot().catch(e => toast(e.message, true));

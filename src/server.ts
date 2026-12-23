@@ -8,6 +8,7 @@ import { catalog, stopBrains } from './brains.ts';
 import { inspect } from './git.ts';
 import { dockerReady, inventory, stopGateway } from './sandbox.ts';
 import { exec } from './proc.ts';
+import * as conns from './connections.ts';
 import * as engine from './engine.ts';
 
 const tokenFile = join(HOME, 'token');
@@ -18,7 +19,8 @@ const same = (a: string) => a.length === TOKEN.length && timingSafeEqual(Buffer.
 let models = kv.get<Awaited<ReturnType<typeof catalog>> | null>('models', null);   // last known, until the CLIs answer
 let docker = true;
 const watchDocker = async () => { docker = await dockerReady(false); setTimeout(watchDocker, 20_000); };   // asking Docker takes hundreds of ms, so never per request
-const loadModels = async () => { models = await catalog(); kv.set('models', models); emit({ type: 'models', models }); };
+const loadModels = async () => { models = await catalog(); kv.set('models', models); publishModels(); };
+const publishModels = () => models && emit({ type: 'models', models: { ...models, ...conns.catalog() }, connections: conns.list() });
 
 function knownRepos(): string[] {
   const found = new Set(kv.get<string[]>('repos', []).filter(r => existsSync(r)));
@@ -28,7 +30,7 @@ function knownRepos(): string[] {
   return [...found];
 }
 const state = () => ({
-  runs: runs.list().map(r => ({ ...r, tasks: tasks.ofRun(r.id) })), usage: usage.summary(), models, cooldowns: engine.cooldowns(), roles: ROLES,
+  runs: runs.list().map(r => ({ ...r, tasks: tasks.ofRun(r.id) })), usage: usage.summary(), models: models && { ...models, ...conns.catalog() }, connections: conns.list(), cooldowns: engine.cooldowns(), roles: ROLES,
   defaults: DEFAULTS, config: engine.effective(), overrides: engine.globalConfig(), repos: knownRepos(), lastRepo: kv.get<string[]>('repos', []).find(r => existsSync(r)) ?? null, activity: engine.activity(), freeMb: Math.round(freemem() / 1048576), docker, phone: links[1] ?? null,
 });
 
@@ -48,6 +50,8 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/tasks\/([\w-]+)\/retry$/, (m, b) => engine.retryTask(m[1]!, b?.note)],
   ['PUT', /^\/api\/config$/, (_, b) => { engine.setGlobal(b); return { config: engine.effective(), overrides: engine.globalConfig() }; }],
   ['PUT', /^\/api\/project$/, async (_, b) => { const i = await inspect(b.repo); engine.setProject(i.repo, b.config); return { effective: engine.effective(i.repo) }; }],
+  ['POST', /^\/api\/connections$/, async (_, b) => { const c = await conns.save(b); publishModels(); return c; }],
+  ['DELETE', /^\/api\/connections\/([\w-]+)$/, async m => { await conns.remove(m[1]!); publishModels(); }],
   ['POST', /^\/api\/models\/refresh$/, async () => { await loadModels(); return models; }],
 ];
 
