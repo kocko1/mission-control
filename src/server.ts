@@ -3,7 +3,7 @@ import { freemem, homedir } from 'node:os';
 import { join } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { DEFAULTS, HOME, PORT, ROLES } from './config.ts';
-import { events, kv, patches, runs, subscribe, tasks, usage } from './db.ts';
+import { emit, events, kv, patches, runs, subscribe, tasks, usage } from './db.ts';
 import { catalog, stopBrains } from './brains.ts';
 import { inspect } from './git.ts';
 import { dockerReady, inventory, stopGateway } from './sandbox.ts';
@@ -15,10 +15,10 @@ if (!existsSync(tokenFile)) writeFileSync(tokenFile, crypto.randomUUID().replace
 const TOKEN = readFileSync(tokenFile, 'utf8').trim();
 const same = (a: string) => a.length === TOKEN.length && timingSafeEqual(Buffer.from(a), Buffer.from(TOKEN));
 
-let models: Awaited<ReturnType<typeof catalog>> | null = null;
+let models = kv.get<Awaited<ReturnType<typeof catalog>> | null>('models', null);   // last known, until the CLIs answer
 let docker = true;
 const watchDocker = async () => { docker = await dockerReady(false); setTimeout(watchDocker, 20_000); };   // asking Docker takes hundreds of ms, so never per request
-const loadModels = async () => { models = await catalog(); };
+const loadModels = async () => { models = await catalog(); kv.set('models', models); emit({ type: 'models', models }); };
 
 function knownRepos(): string[] {
   const found = new Set(kv.get<string[]>('repos', []).filter(r => existsSync(r)));
@@ -29,7 +29,7 @@ function knownRepos(): string[] {
 }
 const state = () => ({
   runs: runs.list().map(r => ({ ...r, tasks: tasks.ofRun(r.id) })), usage: usage.summary(), models, cooldowns: engine.cooldowns(), roles: ROLES,
-  defaults: DEFAULTS, config: engine.effective(), overrides: engine.globalConfig(), repos: knownRepos(), activity: engine.activity(), freeMb: Math.round(freemem() / 1048576), docker, phone: links[1] ?? null,
+  defaults: DEFAULTS, config: engine.effective(), overrides: engine.globalConfig(), repos: knownRepos(), lastRepo: kv.get<string[]>('repos', []).find(r => existsSync(r)) ?? null, activity: engine.activity(), freeMb: Math.round(freemem() / 1048576), docker, phone: links[1] ?? null,
 });
 
 const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { 'cache-control': 'no-store' } });

@@ -46,10 +46,11 @@ function drawTop() {
 function drawRuns() {
   const d = S.draft, box = $('#runs');
   if (!box.firstChild) {
-    const repo = h('input', { list: 'repos', placeholder: 'Path to a Git repository', value: d.repo ?? S.repos?.[0] ?? '', required: true, autocomplete: 'off', spellcheck: 'false' });
+    const repo = h('input', { list: 'repos', placeholder: 'Path to a Git repository', value: S.lastRepo ?? '', required: true, autocomplete: 'off', spellcheck: 'false' });
     const branch = h('select'), goal = h('textarea', { placeholder: 'What should be built or fixed?', required: true });
     const models = h('details', {}, h('summary', {}, 'Models for this goal'), h('div'));
     const loadRepo = async () => {
+      if (!repo.value) return;
       try {
         fill(branch, h('option', {}, 'Loading…'));
         const i = await api('GET', 'repo?path=' + encodeURIComponent(repo.value)); repo.setCustomValidity('');
@@ -62,7 +63,7 @@ function drawRuns() {
     const phone = matchMedia('(max-width:820px)').matches;
     box.append(h('details.new', { open: !phone || !S.runs.length }, h('summary', {}, 'New goal'), h('form.goal', { onsubmit: e => { e.preventDefault(); act(send, 'Starting…', async () => {
       const roles = d.editor?.changed(); const r = await api('POST', 'runs', { repo: repo.value, branch: branch.value === 'Loading…' ? undefined : branch.value, goal: goal.value, overrides: roles ? { roles } : {} });
-      goal.value = ''; if (phone) box.firstChild.open = false; await load(); select(r.id);
+      goal.value = ''; models.open = false; if (phone) box.firstChild.open = false; await load(); select(r.id);
     }); } }, h('label', {}, 'Goal', goal), h('label', {}, 'Repository', repo), h('datalist', { id: 'repos' }, (S.repos ?? []).map(r => h('option', { value: r }))), h('label', {}, 'Merge into', branch), models, send)), h('div'));
   }
   box.lastChild.replaceChildren(...(S.runs.length ? S.runs.map(r => h('button.item', { 'aria-current': r.id === S.sel ? 'true' : null, onclick: () => select(r.id) }, h('p', {}, r.goal),
@@ -207,8 +208,10 @@ function connect() {
     if (e.type === 'task') {
       const r = S.runs.find(x => x.id === e.task.run); if (!r) return; const i = r.tasks.findIndex(t => t.id === e.task.id), before = r.tasks[i]?.status;
       if (i < 0) r.tasks.push(e.task); else r.tasks[i] = e.task; redraw(drawRuns, drawRun);
+      if (r.id === S.sel && !S.task && matchMedia('(min-width:821px)').matches) openTask(r.tasks[0].id);   // planning just finished: show the work
       if (e.task.id === S.task) { if (before !== e.task.status) loadTask(); redraw(drawTask); }
     }
+    if (e.type === 'models') { const first = !S.models; S.models = e.models; redraw(drawTop); if (first) S.reloadRepo?.(); }
     if (e.type === 'usage') { S.usage = e.usage; redraw(drawTop); }
     if (e.type === 'event') { const v = e.event; if (v.task && v.task === S.task && S.detail) { S.detail.events.push(v); if (S.tab === 'stream') appendEvent(v); } if (!v.task && v.run === S.sel) { (S.planEvents ??= []).push(v); redraw(drawPlanLog); } }
   };

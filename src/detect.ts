@@ -10,7 +10,9 @@ export async function detect(sb: Sandbox): Promise<{ setup: string | null; gates
   if (files.has('package.json')) {
     let pkg: any = {}; try { pkg = JSON.parse(await read('package.json')); } catch { notes.push('package.json is not valid JSON'); }
     const pm = files.has('pnpm-lock.yaml') ? 'pnpm' : files.has('bun.lock') || files.has('bun.lockb') ? 'bun' : 'npm';
-    setup.push(`${pm} install`);                             // even with no dependencies yet: a worker may add the first one
+    // Installs even with no dependencies yet, since a worker may add the first one, but never adds a lockfile the repo does not keep.
+    const locked = pm !== 'npm' || files.has('package-lock.json') || files.has('npm-shrinkwrap.json');
+    setup.push(`${pm} install${locked ? '' : ' --no-package-lock'}`);
     for (const s of ['build', 'typecheck', 'lint', 'test']) {
       const cmd = pkg.scripts?.[s];
       if (cmd && !/no test specified/.test(cmd)) gates.push({ name: s, cmd: `${pm} run ${s}` });
